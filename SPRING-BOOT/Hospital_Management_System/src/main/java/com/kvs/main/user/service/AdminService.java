@@ -8,4 +8,7 @@ public interface AdminService {
 
     UserResponse createUser(CreateUserRequest request);
 
+    void disableUser(Long userId);
+
+    void enableUser(Long userId);
 }

@@ -1,9 +1,7 @@
 
 package com.kvs.main.security;
 
-import com.kvs.main.security.jwt.JwtAuthenticationFilter;
-import com.kvs.main.security.jwt.JwtService;
-import com.kvs.main.user.repository.UserRepository;
+import java.util.List;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -16,6 +14,12 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+
+import com.kvs.main.security.jwt.JwtAuthenticationFilter;
+import com.kvs.main.security.jwt.JwtService;
+import com.kvs.main.user.repository.UserRepository;
 
 @Configuration
 @EnableWebSecurity
@@ -24,6 +28,31 @@ public class SecurityConfig {
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
+    }
+
+    // CORS CONFIGURATION
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+
+        CorsConfiguration config = new CorsConfiguration();
+
+        config.setAllowedOrigins(
+                List.of("http://localhost:5173"));
+
+        config.setAllowedMethods(
+                List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+
+        config.setAllowedHeaders(
+                List.of("*"));
+
+        config.setAllowCredentials(true);
+
+        org.springframework.web.cors.UrlBasedCorsConfigurationSource source =
+                new org.springframework.web.cors.UrlBasedCorsConfigurationSource();
+
+        source.registerCorsConfiguration("/**", config);
+
+        return source;
     }
 
     @Bean
@@ -41,167 +70,157 @@ public class SecurityConfig {
                 );
 
         http
+            // ENABLE CORS
+            .cors(cors -> cors.configurationSource(
+                    corsConfigurationSource()))
+
             .csrf(csrf -> csrf.disable())
+
             .formLogin(form -> form.disable())
+
             .httpBasic(basic -> basic.disable())
 
             // JWT STATELESS SESSION
             .sessionManagement(session -> session
-                .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+                    .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
             )
 
             // ROLE-BASED AUTHORIZATION
             .authorizeHttpRequests(auth -> auth
 
-                // PUBLIC: AUTHENTICATION
+                // PUBLIC AUTHENTICATION
                 .requestMatchers(
-                    "/api/auth/register",
-                    "/api/auth/login"
+                        "/api/auth/register",
+                        "/api/auth/login"
                 ).permitAll()
 
-                // ADMIN: MANAGE USERS
+                // ADMIN
                 .requestMatchers("/api/admin/**")
                 .hasRole("ADMIN")
 
-                // PATIENT: OWN PROFILE
-                .requestMatchers("/api/patients/me")
-                .hasRole("PATIENT")
-
-                // PATIENT: OWN APPOINTMENT HISTORY
+                // PATIENT VIEW OWN PROFILE
                 .requestMatchers(
-                    "/api/appointments/my-patient-appointments"
+                        HttpMethod.GET,
+                        "/api/patients/me"
                 ).hasRole("PATIENT")
 
-                // DOCTOR: ASSIGNED APPOINTMENTS
+                // PATIENT UPDATE OWN PROFILE
                 .requestMatchers(
-                    "/api/appointments/my-appointments"
+                        HttpMethod.PUT,
+                        "/api/patients/me"
+                ).hasRole("PATIENT")
+
+                // PATIENT APPOINTMENTS
+                .requestMatchers(
+                        "/api/appointments/my-patient-appointments"
+                ).hasRole("PATIENT")
+
+                // DOCTOR APPOINTMENTS
+                .requestMatchers(
+                        "/api/appointments/my-appointments"
                 ).hasRole("DOCTOR")
 
-                // PATIENT: BOOK APPOINTMENT
+                // PATIENT BOOK APPOINTMENT
                 .requestMatchers(
-                    HttpMethod.POST,
-                    "/api/appointments/book"
+                        HttpMethod.POST,
+                        "/api/appointments/book"
                 ).hasRole("PATIENT")
 
-                // PATIENT: CANCEL OWN APPOINTMENT
+                // PATIENT CANCEL APPOINTMENT
                 .requestMatchers(
-                    HttpMethod.PUT,
-                    "/api/appointments/*/cancel"
+                        HttpMethod.PUT,
+                        "/api/appointments/*/cancel"
                 ).hasRole("PATIENT")
 
-                // ADMIN: VIEW ALL APPOINTMENTS
+                // ADMIN VIEW ALL APPOINTMENTS
                 .requestMatchers(
-                    HttpMethod.GET,
-                    "/api/appointments"
+                        HttpMethod.GET,
+                        "/api/appointments"
                 ).hasRole("ADMIN")
 
-                // ADMIN AND DOCTOR: CREATE APPOINTMENTS
+                // ADMIN AND DOCTOR CREATE APPOINTMENTS
                 .requestMatchers(
-                    HttpMethod.POST,
-                    "/api/appointments"
+                        HttpMethod.POST,
+                        "/api/appointments"
                 ).hasAnyRole("ADMIN", "DOCTOR")
 
-                // INDIVIDUAL APPOINTMENT
-                // OWNERSHIP CHECKED IN SERVICE
+                // VIEW INDIVIDUAL APPOINTMENT
                 .requestMatchers(
-                    HttpMethod.GET,
-                    "/api/appointments/*"
+                        HttpMethod.GET,
+                        "/api/appointments/*"
                 ).hasAnyRole("ADMIN", "DOCTOR", "PATIENT")
 
-                // ADMIN AND DOCTOR: OTHER APPOINTMENT OPERATIONS
+                // OTHER APPOINTMENT OPERATIONS
                 .requestMatchers("/api/appointments/**")
                 .hasAnyRole("ADMIN", "DOCTOR")
 
-
-                // =========================================
-                // MEDICAL RECORDS AUTHORIZATION
-                // =========================================
-
-                // PATIENT: VIEW OWN MEDICAL RECORDS
+                // PATIENT VIEW OWN MEDICAL RECORDS
                 .requestMatchers(
-                    HttpMethod.GET,
-                    "/api/medical-records/my-records"
+                        HttpMethod.GET,
+                        "/api/medical-records/my-records"
                 ).hasRole("PATIENT")
 
                 // VIEW INDIVIDUAL MEDICAL RECORD
-                // OWNERSHIP CHECKED IN SERVICE
                 .requestMatchers(
-                    HttpMethod.GET,
-                    "/api/medical-records/*"
+                        HttpMethod.GET,
+                        "/api/medical-records/*"
                 ).hasAnyRole("ADMIN", "DOCTOR", "PATIENT")
 
                 // VIEW RECORDS BY PATIENT ID
-                // OWNERSHIP CHECKED IN SERVICE
                 .requestMatchers(
-                    HttpMethod.GET,
-                    "/api/medical-records/patient/*"
+                        HttpMethod.GET,
+                        "/api/medical-records/patient/*"
                 ).hasAnyRole("ADMIN", "DOCTOR", "PATIENT")
 
-                // CREATE, UPDATE AND DELETE MEDICAL RECORDS
+                // MEDICAL RECORD MANAGEMENT
                 .requestMatchers(
-                    "/api/medical-records",
-                    "/api/medical-records/**"
+                        "/api/medical-records",
+                        "/api/medical-records/**"
                 ).hasAnyRole("ADMIN", "DOCTOR")
 
-
-                // =========================================
                 // PATIENT MANAGEMENT
-                // =========================================
-
-                // ADMIN AND DOCTOR: PATIENT MANAGEMENT
                 .requestMatchers(
-                    "/api/patients",
-                    "/api/patients/**"
+                        "/api/patients",
+                        "/api/patients/**"
                 ).hasAnyRole("ADMIN", "DOCTOR")
 
-
-                // =========================================
-                // DOCTOR MANAGEMENT
-                // =========================================
-
-                // ADMIN AND DOCTOR: VIEW DOCTORS
+                // VIEW DOCTORS - ADMIN, DOCTOR AND PATIENT
                 .requestMatchers(
-                    HttpMethod.GET,
-                    "/api/doctors",
-                    "/api/doctors/**"
-                ).hasAnyRole("ADMIN", "DOCTOR")
+                        HttpMethod.GET,
+                        "/api/doctors",
+                        "/api/doctors/**"
+                ).hasAnyRole("ADMIN", "DOCTOR", "PATIENT")
 
-                // ADMIN ONLY: CREATE DOCTOR
+                // CREATE DOCTOR - ADMIN ONLY
                 .requestMatchers(
-                    HttpMethod.POST,
-                    "/api/doctors"
+                        HttpMethod.POST,
+                        "/api/doctors"
                 ).hasRole("ADMIN")
 
-                // ADMIN ONLY: UPDATE DOCTOR
+                // UPDATE DOCTOR - ADMIN ONLY
                 .requestMatchers(
-                    HttpMethod.PUT,
-                    "/api/doctors/**"
+                        HttpMethod.PUT,
+                        "/api/doctors/**"
                 ).hasRole("ADMIN")
 
-                // ADMIN ONLY: DELETE DOCTOR
+                // DELETE DOCTOR - ADMIN ONLY
                 .requestMatchers(
-                    HttpMethod.DELETE,
-                    "/api/doctors/**"
+                        HttpMethod.DELETE,
+                        "/api/doctors/**"
                 ).hasRole("ADMIN")
 
-
-                // =========================================
                 // DEPARTMENT MANAGEMENT
-                // =========================================
-
-                // ADMIN AND DOCTOR: DEPARTMENT MANAGEMENT
                 .requestMatchers("/api/departments/**")
                 .hasAnyRole("ADMIN", "DOCTOR")
 
-
-                // ALL OTHER REQUESTS REQUIRE AUTHENTICATION
+                // ALL OTHER REQUESTS
                 .anyRequest().authenticated()
             )
 
-            // JWT AUTHENTICATION FILTER
+            // JWT FILTER
             .addFilterBefore(
-                jwtFilter,
-                UsernamePasswordAuthenticationFilter.class
+                    jwtFilter,
+                    UsernamePasswordAuthenticationFilter.class
             );
 
         return http.build();

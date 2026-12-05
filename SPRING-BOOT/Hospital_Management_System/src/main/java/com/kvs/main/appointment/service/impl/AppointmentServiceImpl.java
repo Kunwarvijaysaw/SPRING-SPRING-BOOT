@@ -108,8 +108,7 @@ public class AppointmentServiceImpl implements AppointmentService {
 
             doctor = doctorRepository.findById(request.getDoctorId())
                     .orElseThrow(() -> new ResourceNotFoundException(
-                            "Doctor not found with ID: "
-                                    + request.getDoctorId()));
+                            "Doctor not found with ID: " + request.getDoctorId()));
 
         } else if ("DOCTOR".equals(role)) {
 
@@ -133,18 +132,15 @@ public class AppointmentServiceImpl implements AppointmentService {
 
         Patient patient = patientRepository.findById(request.getPatientId())
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Patient not found with ID: "
-                                + request.getPatientId()));
+                        "Patient not found with ID: " + request.getPatientId()));
 
         Appointment appointment = new Appointment();
 
         appointment.setAppointmentDate(request.getAppointmentDate());
         appointment.setReason(request.getReason());
 
-        appointment.setStatus(
-                request.getStatus() != null
-                        ? request.getStatus()
-                        : AppointmentStatus.SCHEDULED);
+        // New appointments always start as SCHEDULED
+        appointment.setStatus(AppointmentStatus.SCHEDULED);
 
         appointment.setPatient(patient);
         appointment.setDoctor(doctor);
@@ -157,31 +153,24 @@ public class AppointmentServiceImpl implements AppointmentService {
     public AppointmentResponse bookPatientAppointment(
             PatientAppointmentRequest request, String email) {
 
-        // Find logged-in User
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "User not found with email: " + email));
 
-        // Find Patient profile linked to this User
         Patient patient = patientRepository.findByUserId(user.getId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Patient profile not found for: " + email));
 
-        // Find selected Doctor
         Doctor doctor = doctorRepository.findById(request.getDoctorId())
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Doctor not found with ID: "
-                                + request.getDoctorId()));
+                        "Doctor not found with ID: " + request.getDoctorId()));
 
-        // Create appointment
         Appointment appointment = new Appointment();
 
         appointment.setPatient(patient);
         appointment.setDoctor(doctor);
         appointment.setAppointmentDate(request.getAppointmentDate());
         appointment.setReason(request.getReason());
-
-        // Patient cannot choose appointment status
         appointment.setStatus(AppointmentStatus.SCHEDULED);
 
         return mapToResponse(appointmentRepository.save(appointment));
@@ -198,19 +187,7 @@ public class AppointmentServiceImpl implements AppointmentService {
                 .toList();
     }
 
-    // ORIGINAL GET BY ID
-    @Override
-    @Transactional(readOnly = true)
-    public AppointmentResponse getAppointmentById(Long id) {
-
-        Appointment appointment = appointmentRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Appointment not found with ID: " + id));
-
-        return mapToResponse(appointment);
-    }
-
-    // SECURE GET BY ID
+    // SECURE GET APPOINTMENT BY ID
     @Override
     @Transactional(readOnly = true)
     public AppointmentResponse getAppointmentById(
@@ -225,37 +202,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         return mapToResponse(appointment);
     }
 
-    // ORIGINAL UPDATE METHOD
-    @Override
-    public AppointmentResponse updateAppointment(
-            Long id, AppointmentRequest request) {
-
-        Appointment appointment = appointmentRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Appointment not found with ID: " + id));
-
-        Patient patient = patientRepository.findById(request.getPatientId())
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Patient not found"));
-
-        Doctor doctor = doctorRepository.findById(request.getDoctorId())
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Doctor not found"));
-
-        appointment.setAppointmentDate(request.getAppointmentDate());
-        appointment.setReason(request.getReason());
-
-        if (request.getStatus() != null) {
-            appointment.setStatus(request.getStatus());
-        }
-
-        appointment.setPatient(patient);
-        appointment.setDoctor(doctor);
-
-        return mapToResponse(appointmentRepository.save(appointment));
-    }
-
-    // SECURE UPDATE METHOD
+    // SECURE UPDATE APPOINTMENT
     @Override
     public AppointmentResponse updateAppointment(
             Long id, AppointmentRequest request,
@@ -279,6 +226,7 @@ public class AppointmentServiceImpl implements AppointmentService {
             appointment.setStatus(request.getStatus());
         }
 
+        // Only ADMIN can change patient and doctor
         if ("ADMIN".equals(role)) {
 
             Patient patient = patientRepository.findById(request.getPatientId())
@@ -296,18 +244,7 @@ public class AppointmentServiceImpl implements AppointmentService {
         return mapToResponse(appointmentRepository.save(appointment));
     }
 
-    // ORIGINAL DELETE METHOD
-    @Override
-    public void deleteAppointment(Long id) {
-
-        Appointment appointment = appointmentRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "Appointment not found with ID: " + id));
-
-        appointmentRepository.delete(appointment);
-    }
-
-    // SECURE DELETE METHOD
+    // SECURE DELETE APPOINTMENT
     @Override
     public void deleteAppointment(Long id, String email, String role) {
 
@@ -362,114 +299,82 @@ public class AppointmentServiceImpl implements AppointmentService {
                 .map(this::mapToResponse)
                 .toList();
     }
-    
 
     // PATIENT: CANCEL OWN APPOINTMENT
     @Override
     public AppointmentResponse cancelAppointment(
             Long id, String email, String role) {
 
-        // Only PATIENT can use this cancellation method
         if (!"PATIENT".equals(role)) {
             throw new AccessDeniedException(
                     "Only patients can cancel appointments");
         }
 
-        // Find appointment
         Appointment appointment = appointmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Appointment not found with ID: " + id));
 
-        // Verify appointment belongs to logged-in patient
         checkAppointmentAccess(appointment, email, role);
 
-        // Only SCHEDULED appointments can be cancelled
         if (appointment.getStatus() != AppointmentStatus.SCHEDULED) {
             throw new IllegalStateException(
                     "Only scheduled appointments can be cancelled");
         }
 
-        // Change status
         appointment.setStatus(AppointmentStatus.CANCELLED);
 
-        // Save updated appointment
-        Appointment updatedAppointment =
-                appointmentRepository.save(appointment);
-
-        return mapToResponse(updatedAppointment);
+        return mapToResponse(appointmentRepository.save(appointment));
     }
-
 
     // DOCTOR: CONFIRM OWN APPOINTMENT
     @Override
     public AppointmentResponse confirmAppointment(
             Long id, String email, String role) {
 
-        // Only DOCTOR can confirm appointments
         if (!"DOCTOR".equals(role)) {
             throw new AccessDeniedException(
                     "Only doctors can confirm appointments");
         }
 
-        // Find appointment
         Appointment appointment = appointmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Appointment not found with ID: " + id));
 
-        // Verify appointment belongs to logged-in doctor
         checkAppointmentAccess(appointment, email, role);
 
-        // Only SCHEDULED appointments can be confirmed
         if (appointment.getStatus() != AppointmentStatus.SCHEDULED) {
             throw new IllegalStateException(
                     "Only scheduled appointments can be confirmed");
         }
 
-        // Change status
         appointment.setStatus(AppointmentStatus.CONFIRMED);
 
-        // Save appointment
-        Appointment updatedAppointment =
-                appointmentRepository.save(appointment);
-
-        return mapToResponse(updatedAppointment);
+        return mapToResponse(appointmentRepository.save(appointment));
     }
-
 
     // DOCTOR: COMPLETE OWN APPOINTMENT
     @Override
     public AppointmentResponse completeAppointment(
             Long id, String email, String role) {
 
-        // Only DOCTOR can complete appointments
         if (!"DOCTOR".equals(role)) {
             throw new AccessDeniedException(
                     "Only doctors can complete appointments");
         }
 
-        // Find appointment
         Appointment appointment = appointmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Appointment not found with ID: " + id));
 
-        // Verify appointment belongs to logged-in doctor
         checkAppointmentAccess(appointment, email, role);
 
-        // Only CONFIRMED appointments can be completed
         if (appointment.getStatus() != AppointmentStatus.CONFIRMED) {
             throw new IllegalStateException(
                     "Only confirmed appointments can be completed");
         }
 
-        // Change status
         appointment.setStatus(AppointmentStatus.COMPLETED);
 
-        // Save appointment
-        Appointment updatedAppointment =
-                appointmentRepository.save(appointment);
-
-        return mapToResponse(updatedAppointment);
+        return mapToResponse(appointmentRepository.save(appointment));
     }
-
-
 }

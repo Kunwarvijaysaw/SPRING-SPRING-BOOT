@@ -1,3 +1,4 @@
+
 package com.kvs.main.patient.service;
 
 import java.util.List;
@@ -16,7 +17,7 @@ public interface PatientService {
     // Get Patient By ID
     PatientResponse getPatientById(Long id);
 
-    // Update Patient
+    // Update Patient (Admin)
     PatientResponse updatePatient(Long id, PatientRequest request);
 
     // Delete Patient
@@ -24,4 +25,7 @@ public interface PatientService {
 
     // Get Logged-in Patient Profile
     PatientResponse getMyProfile(String email);
+
+    // Update Logged-in Patient Profile
+    PatientResponse updateMyProfile(PatientRequest request, String email);
 }

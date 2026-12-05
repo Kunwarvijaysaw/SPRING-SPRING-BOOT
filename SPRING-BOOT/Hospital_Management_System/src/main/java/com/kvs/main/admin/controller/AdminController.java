@@ -1,8 +1,11 @@
 
 package com.kvs.main.admin.controller;
 
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -37,6 +40,15 @@ public class AdminController {
                 response, HttpStatus.CREATED);
     }
 
+    // GET ALL USERS
+    @GetMapping("/users")
+    public ResponseEntity<List<UserResponse>> getAllUsers() {
+
+        List<UserResponse> users = adminService.getAllUsers();
+
+        return ResponseEntity.ok(users);
+    }
+
     // LINK PATIENT PROFILE WITH PATIENT LOGIN ACCOUNT
     @PutMapping("/patients/{patientId}/link-user/{userId}")
     public ResponseEntity<String> linkPatientToUser(
@@ -62,7 +74,7 @@ public class AdminController {
                 "Doctor password reset successfully");
     }
 
-    // Request DTO
+    // RESET PASSWORD REQUEST DTO
     public static class ResetPasswordRequest {
 
         private String password;
@@ -75,7 +87,6 @@ public class AdminController {
             this.password = password;
         }
     }
-    
 
     // LINK DOCTOR PROFILE WITH DOCTOR LOGIN ACCOUNT
     @PutMapping("/doctors/{doctorId}/link-user/{userId}")
@@ -89,4 +100,25 @@ public class AdminController {
                 "Doctor profile linked successfully");
     }
 
+    // DISABLE USER ACCOUNT
+    @PutMapping("/users/{userId}/disable")
+    public ResponseEntity<String> disableUser(
+            @PathVariable Long userId) {
+
+        adminService.disableUser(userId);
+
+        return ResponseEntity.ok(
+                "User account disabled successfully");
+    }
+
+    // ENABLE USER ACCOUNT
+    @PutMapping("/users/{userId}/enable")
+    public ResponseEntity<String> enableUser(
+            @PathVariable Long userId) {
+
+        adminService.enableUser(userId);
+
+        return ResponseEntity.ok(
+                "User account enabled successfully");
+    }
 }

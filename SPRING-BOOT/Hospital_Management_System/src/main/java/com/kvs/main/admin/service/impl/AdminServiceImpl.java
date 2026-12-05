@@ -1,6 +1,9 @@
 
 package com.kvs.main.admin.service.impl;
 
+import java.util.List;
+import java.util.stream.Collectors;
+
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,13 +26,13 @@ public class AdminServiceImpl implements AdminService {
     private final UserRepository userRepository;
     private final PatientRepository patientRepository;
     private final PasswordEncoder passwordEncoder;
-    
     private final DoctorRepository doctorRepository;
 
     public AdminServiceImpl(
             UserRepository userRepository,
             PatientRepository patientRepository,
-            PasswordEncoder passwordEncoder,DoctorRepository doctorRepository) {
+            PasswordEncoder passwordEncoder,
+            DoctorRepository doctorRepository) {
 
         this.userRepository = userRepository;
         this.patientRepository = patientRepository;
@@ -37,7 +40,7 @@ public class AdminServiceImpl implements AdminService {
         this.doctorRepository = doctorRepository;
     }
 
-    // CREATE USER
+    // CREATE USER ACCOUNT
     @Override
     public UserResponse createUser(CreateUserRequest request) {
 
@@ -46,11 +49,13 @@ public class AdminServiceImpl implements AdminService {
                     "Email already registered");
         }
 
+        // Allow ADMIN, DOCTOR and PATIENT roles
         if (request.getRole() != Role.ADMIN
-                && request.getRole() != Role.DOCTOR) {
+                && request.getRole() != Role.DOCTOR
+                && request.getRole() != Role.PATIENT) {
 
             throw new IllegalArgumentException(
-                    "Admin can create only ADMIN or DOCTOR accounts");
+                    "Invalid user role");
         }
 
         User user = new User();
@@ -71,6 +76,23 @@ public class AdminServiceImpl implements AdminService {
                 savedUser.getRole(),
                 savedUser.isEnabled()
         );
+    }
+
+    // GET ALL USERS
+    @Override
+    @Transactional(readOnly = true)
+    public List<UserResponse> getAllUsers() {
+
+        return userRepository.findAll()
+                .stream()
+                .map(user -> new UserResponse(
+                        user.getId(),
+                        user.getFullName(),
+                        user.getEmail(),
+                        user.getRole(),
+                        user.isEnabled()
+                ))
+                .collect(Collectors.toList());
     }
 
     // LINK PATIENT PROFILE WITH USER ACCOUNT
@@ -123,11 +145,10 @@ public class AdminServiceImpl implements AdminService {
         }
 
         user.setPassword(passwordEncoder.encode(newPassword));
-
         userRepository.save(user);
     }
 
- // LINK DOCTOR PROFILE WITH DOCTOR USER ACCOUNT
+    // LINK DOCTOR PROFILE WITH USER ACCOUNT
     @Override
     public void linkDoctorToUser(Long doctorId, Long userId) {
 
@@ -139,19 +160,16 @@ public class AdminServiceImpl implements AdminService {
                 .orElseThrow(() ->
                         new RuntimeException("User account not found"));
 
-        // Check user role
         if (user.getRole() != Role.DOCTOR) {
             throw new IllegalArgumentException(
                     "Only DOCTOR accounts can be linked");
         }
 
-        // Check whether doctor is already linked
         if (doctor.getUser() != null) {
             throw new IllegalArgumentException(
                     "Doctor profile is already linked");
         }
 
-        // Check whether user is already linked to another doctor
         if (doctorRepository.findByUserId(userId).isPresent()) {
             throw new IllegalArgumentException(
                     "User is already linked to another doctor");
@@ -159,5 +177,39 @@ public class AdminServiceImpl implements AdminService {
 
         doctor.setUser(user);
         doctorRepository.save(doctor);
+    }
+
+    // DISABLE USER ACCOUNT
+    @Override
+    public void disableUser(Long userId) {
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() ->
+                        new RuntimeException("User not found"));
+
+        if (!user.isEnabled()) {
+            throw new IllegalArgumentException(
+                    "User account is already disabled");
+        }
+
+        user.setEnabled(false);
+        userRepository.save(user);
+    }
+
+    // ENABLE USER ACCOUNT
+    @Override
+    public void enableUser(Long userId) {
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() ->
+                        new RuntimeException("User not found"));
+
+        if (user.isEnabled()) {
+            throw new IllegalArgumentException(
+                    "User account is already enabled");
+        }
+
+        user.setEnabled(true);
+        userRepository.save(user);
     }
 }

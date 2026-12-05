@@ -38,7 +38,22 @@ public class PatientController {
             @AuthenticationPrincipal UserDetails userDetails) {
 
         PatientResponse response =
-                patientService.getMyProfile(userDetails.getUsername());
+                patientService.getMyProfile(
+                        userDetails.getUsername());
+
+        return ResponseEntity.ok(response);
+    }
+
+    // UPDATE LOGGED-IN PATIENT PROFILE
+    @PutMapping("/me")
+    public ResponseEntity<PatientResponse> updateMyProfile(
+            @Valid @RequestBody PatientRequest request,
+            @AuthenticationPrincipal UserDetails userDetails) {
+
+        PatientResponse response =
+                patientService.updateMyProfile(
+                        request,
+                        userDetails.getUsername());
 
         return ResponseEntity.ok(response);
     }
@@ -48,7 +63,8 @@ public class PatientController {
     public ResponseEntity<PatientResponse> addPatient(
             @Valid @RequestBody PatientRequest request) {
 
-        PatientResponse response = patientService.addPatient(request);
+        PatientResponse response =
+                patientService.addPatient(request);
 
         return new ResponseEntity<>(
                 response, HttpStatus.CREATED);
@@ -71,7 +87,7 @@ public class PatientController {
                 patientService.getPatientById(id));
     }
 
-    // UPDATE PATIENT
+    // UPDATE PATIENT (ADMIN)
     @PutMapping("/{id}")
     public ResponseEntity<PatientResponse> updatePatient(
             @PathVariable Long id,

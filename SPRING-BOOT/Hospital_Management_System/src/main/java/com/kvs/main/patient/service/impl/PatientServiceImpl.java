@@ -150,4 +150,33 @@ public class PatientServiceImpl implements PatientService {
 
         return mapToResponse(patient);
     }
+
+
+    // Update Logged-in Patient Profile
+    @Override
+    public PatientResponse updateMyProfile(
+            PatientRequest request, String email) {
+
+        // Find logged-in user
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("User not found"));
+
+        // Find only the patient linked to this user
+        Patient patient = patientRepository.findByUserId(user.getId())
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Patient profile not found"));
+
+        // Update allowed profile fields
+        patient.setPhone(request.getPhone());
+        patient.setGender(request.getGender());
+        patient.setDateOfBirth(request.getDateOfBirth());
+        patient.setAddress(request.getAddress());
+
+        Patient updatedPatient = patientRepository.save(patient);
+
+        return mapToResponse(updatedPatient);
+    }
+
 }
